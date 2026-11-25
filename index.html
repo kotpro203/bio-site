@@ -48,7 +48,6 @@ html { scroll-behavior: smooth; overflow-anchor: none; } body { background: var(
 .player-controls { display: flex; align-items: center; gap: 12px; } .player-seek-w { flex: 1; display: flex; align-items: center; gap: 10px; } .player-time { font-family: var(--font-mono); font-size: 11px; color: var(--md-sys-color-on-surface-variant); min-width: 34px; flex-shrink: 0; }
 .player-btn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); flex-shrink: 0; box-shadow: 0 4px 12px color-mix(in srgb, var(--md-sys-color-primary) 30%, transparent); transition: transform .2s; } .player-btn:active { transform: scale(.95); } .player-btn-sec { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: transparent; color: var(--md-sys-color-on-surface-variant); flex-shrink: 0; }
 .player-progress { position: relative; flex: 1; height: 16px; display: flex; align-items: center; cursor: pointer; touch-action: none; } .player-progress::before { content: ""; position: absolute; inset: 6px 0; border-radius: 9999px; background: var(--md-sys-color-surface-container-highest); } .player-progress-bar { position: absolute; left: 0; height: 4px; border-radius: 9999px; background: var(--md-sys-color-primary); width: 0%; }
-.foot { margin-top: 40px; text-align: center; font-size: 13px; color: var(--md-sys-color-on-surface-variant); }
 @media (hover: hover) {
   .sl:hover::before { opacity: .08; } .lang-btn:hover { border-color: color-mix(in srgb, var(--md-sys-color-outline-variant) 70%, transparent); }
   .card:hover, .player-card:hover { border-color: color-mix(in srgb, var(--md-sys-color-outline-variant) 45%, transparent); transform: translateY(-2px); }
@@ -111,8 +110,6 @@ html { scroll-behavior: smooth; overflow-anchor: none; } body { background: var(
     </div>
     <audio id="audioEl" src="track.mp3" preload="metadata"></audio>
   </section>
-
-  <footer class="foot reveal"><p>© 2026 kotpro203</p></footer>
 </main>
 
 <script>
