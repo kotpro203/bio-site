@@ -4,24 +4,56 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Deploy via SSH
         env:
           SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: "151.245.112.241 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICB4xKv6WDazDPwY0I42klHQCzx6ulXXKU8xObKjXoPf"
         run: |
-          mkdir -p ~/.ssh
-          echo "$SSH_KEY" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
+          if [ -z "$SSH_KEY" ]; then
+            echo "::error::Missing secrets.SSH_PRIVATE_KEY"
+            exit 1
+          fi
 
-          tar -czf - --exclude='.git' --exclude='.github' --exclude='.gitignore' --exclude='AGENTS.md' --exclude='.DS_Store' --exclude='Thumbs.db' --exclude='*.bak' --exclude='*~' --exclude='*.swp' . | ssh -o StrictHostKeyChecking=accept-new root@151.245.112.241 "
-            set -euo pipefail
-            tar -xzf - -C /var/www/84.lu
-            cp -a /var/www/84.lu/. /var/www/bio.openrepo.me/
-            sed -i 's|https://84.lu/|https://bio.openrepo.me/|g' /var/www/bio.openrepo.me/index.html /var/www/bio.openrepo.me/sitemap.xml /var/www/bio.openrepo.me/robots.txt
-            chown -R www-data:www-data /var/www/84.lu /var/www/bio.openrepo.me
-          "
+          umask 077
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          trap 'rm -f ~/.ssh/id_ed25519 ~/.ssh/known_hosts' EXIT
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/id_ed25519
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+
+          tar -czf - \
+            --exclude='.git' --exclude='.github' --exclude='.gitignore' \
+            --exclude='AGENTS.md' --exclude='.env' --exclude='.env.*' \
+            --exclude='*.pem' --exclude='*.key' --exclude='.DS_Store' \
+            --exclude='Thumbs.db' --exclude='*.bak' --exclude='*~' \
+            --exclude='*.swp' --exclude='.*.swp' \
+            . | ssh \
+            -i ~/.ssh/id_ed25519 \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            deploy@151.245.112.241 "
+              set -euo pipefail
+              tar --no-same-owner --no-same-permissions -xzf - -C /var/www/84.lu
+              cp -a /var/www/84.lu/. /var/www/bio.openrepo.me/
+              sed -i 's|https://84.lu/|https://bio.openrepo.me/|g' /var/www/bio.openrepo.me/index.html /var/www/bio.openrepo.me/sitemap.xml /var/www/bio.openrepo.me/robots.txt
+              find /var/www/84.lu /var/www/bio.openrepo.me -type d -exec chmod 755 {} + -o -type f -exec chmod 644 {} +
+            "

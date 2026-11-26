@@ -7,3 +7,7 @@ Thumbs.db
 *.mp3
 cover.webp
 AGENTS.md
+.env
+.env.*
+*.pem
+*.key
