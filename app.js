@@ -46,7 +46,9 @@
     else if (reduce) render();
     else if (!rafId) rafId = requestAnimationFrame(render);
   });
-  addEventListener('scroll', () => document.getElementById('topbar')?.classList.toggle('docked', scrollY > 8), { passive: true });
+  const syncDock = () => document.getElementById('topbar')?.classList.toggle('docked', scrollY > 8);
+  syncDock();
+  addEventListener('scroll', syncDock, { passive: true });
 })();
 
 // 2. Reveal Animations & i18n
@@ -114,21 +116,21 @@
   playBtn.onclick = () => audio.paused ? audio.play().then(() => updatePlayState(true)).catch(() => {}) : (audio.pause(), updatePlayState(false));
   audio.onplay = () => updatePlayState(true); audio.onpause = () => updatePlayState(false);
   audio.onended = () => { updatePlayState(false); progressFill.style.width = '0%'; curTime.textContent = '0:00'; progressBar.setAttribute('aria-valuenow', 0); };
-  audio.onloadedmetadata = () => durTime.textContent = fmt(audio.duration); if (audio.readyState >= 1) durTime.textContent = fmt(audio.duration);
+  audio.onloadedmetadata = audio.ondurationchange = () => durTime.textContent = fmt(audio.duration); if (audio.readyState >= 1) durTime.textContent = fmt(audio.duration);
 
   let dragging = false;
   const getPos = e => { const r = progressBar.getBoundingClientRect(); return r.width > 0 ? Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) : 0; };
-  const updateProg = pos => { const pct = pos * 100; progressFill.style.width = pct + '%'; if (hasDur()) { curTime.textContent = fmt(pos * audio.duration); progressBar.setAttribute('aria-valuenow', Math.round(pct)); } };
-  progressBar.onpointerdown = e => { if (e.pointerType === 'mouse' && e.button !== 0) return; dragging = true; try { progressBar.setPointerCapture(e.pointerId); } catch (_) {} updateProg(getPos(e)); };
+  const updateProg = pos => { if (!hasDur()) return; const pct = pos * 100; progressFill.style.width = pct + '%'; curTime.textContent = fmt(pos * audio.duration); progressBar.setAttribute('aria-valuenow', Math.round(pct)); };
+  progressBar.onpointerdown = e => { if ((e.pointerType === 'mouse' && e.button !== 0) || !hasDur()) return; dragging = true; try { progressBar.setPointerCapture(e.pointerId); } catch (_) {} updateProg(getPos(e)); };
   progressBar.onpointermove = e => { if (dragging) updateProg(getPos(e)); };
-  progressBar.onpointerup = e => { if (dragging) { dragging = false; try { progressBar.releasePointerCapture(e.pointerId); } catch (_) {} if (hasDur()) audio.currentTime = getPos(e) * audio.duration; } };
-  progressBar.onpointercancel = e => { if (dragging) { dragging = false; try { progressBar.releasePointerCapture(e.pointerId); } catch (_) {} if (hasDur()) { const pct = (audio.currentTime / audio.duration) * 100; progressFill.style.width = pct + '%'; curTime.textContent = fmt(audio.currentTime); progressBar.setAttribute('aria-valuenow', Math.round(pct)); } } };
+  progressBar.onpointerup = e => { if (dragging) { dragging = false; try { progressBar.releasePointerCapture(e.pointerId); } catch (_) {} if (hasDur()) { const pos = getPos(e); audio.currentTime = pos * audio.duration; updateProg(pos); } } };
+  progressBar.onpointercancel = e => { if (dragging) { dragging = false; try { progressBar.releasePointerCapture(e.pointerId); } catch (_) {} if (hasDur()) updateProg(audio.currentTime / audio.duration); } };
   progressBar.onkeydown = e => {
     if (!hasDur()) return;
     const dt = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key];
-    if (dt) { e.preventDefault(); audio.currentTime = Math.max(0, Math.min(audio.duration, audio.currentTime + dt)); }
-    else if (e.key === 'Home') { e.preventDefault(); audio.currentTime = 0; }
-    else if (e.key === 'End') { e.preventDefault(); audio.currentTime = audio.duration; }
+    if (dt) { e.preventDefault(); audio.currentTime = Math.max(0, Math.min(audio.duration, audio.currentTime + dt)); updateProg(audio.currentTime / audio.duration); }
+    else if (e.key === 'Home') { e.preventDefault(); audio.currentTime = 0; updateProg(0); }
+    else if (e.key === 'End') { e.preventDefault(); audio.currentTime = audio.duration; updateProg(1); }
   };
   audio.ontimeupdate = () => { if (!dragging && hasDur()) { const pct = (audio.currentTime / audio.duration) * 100; progressFill.style.width = pct + '%'; curTime.textContent = fmt(audio.currentTime); progressBar.setAttribute('aria-valuenow', Math.round(pct)); } };
   muteBtn.onclick = () => { audio.muted = !audio.muted; updateMuteState(); };
