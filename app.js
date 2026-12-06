@@ -5,35 +5,44 @@
     en: { skip: 'Skip to content', sub: 'Just a page with links to me', lang: 'Language', hero: 'About me', links: 'Links', player: 'Music player', seek: 'Seek', play: 'Play', pause: 'Pause', mute: 'Mute', unmute: 'Unmute' },
     lb: { skip: 'Gitt op den Inhalt', sub: 'Just eng Säit mat Linken op mech', lang: 'Sprooch', hero: 'Iwwer mech', links: 'Linken', player: 'Musekspiller', seek: 'Spull', play: 'Ofspillen', pause: 'Paus', mute: 'Toun ausmaachen', unmute: 'Toun umaachen' }
   };
+  const hasLang = k => Object.hasOwn(T, k);
 
   // Canvas background & sticky topbar
   const mq = matchMedia('(prefers-reduced-motion: reduce)'), c = $('shapes-canvas'), ctx = c?.getContext('2d');
   if (ctx) {
-    let red = mq.matches, w = 0, h = 0, raf = 0;
+    let red = mq.matches, w = 0, h = 0, raf = 0, last = 0;
+    const st = getComputedStyle(document.documentElement);
     const sh = [
       [10, .15, .2, .22, '--pc', .28, .4, .0018, 0, .011, 28, 24, .08],
       [0, .85, .22, .2, '--tc', .25, .55, -.0015, 1.8, .013, 24, 26, 0],
       [7, .88, .68, .23, '--sc', .26, -.8, .0016, 3.5, .01, 26, 30, .075],
       [4, .14, .8, .21, '--sh', .38, 1.1, -.0017, 5.2, .012, 25, 22, .065]
-    ].map(([l, x, y, r, c, a, rt, sr, ph, sp, ax, ay, wv]) => ({ l, x, y, r, c, a, rt, sr, ph, sp, ax, ay, wv }));
-    const col = {}, draw = () => {
-      ctx.clearRect(0, 0, w, h); const md = Math.min(w, h);
+    ].map(([l, x, y, r, cv, a, rt, sr, ph, sp, ax, ay, wv]) => ({
+      l, x, y, r, col: st.getPropertyValue(cv).trim() || '#2E5330', a, rt, sr, ph, sp, ax, ay, wv,
+      pts: l ? Array.from({ length: 91 }, (_, i) => { const th = i / 90 * Math.PI * 2; return [Math.cos(th), Math.sin(th), Math.cos(l * th)]; }) : null
+    }));
+    const draw = (ts, step = true) => {
+      ctx.clearRect(0, 0, w, h);
+      const md = Math.min(w, h), dt = step && !red && last ? Math.min(50, ts - last) / 16.667 : 1;
+      if (step && !red) last = ts;
       for (const s of sh) {
-        if (!red) { s.rt += s.sr; s.ph += s.sp; }
+        if (step && !red) { s.rt += s.sr * dt; s.ph += s.sp * dt; }
         const r = Math.max(100, md * s.r), sc = 1 + Math.sin(s.ph * 1.2) * .045;
         ctx.save(); ctx.translate(s.x * w + Math.cos(s.ph) * s.ax, s.y * h + Math.sin(s.ph * .85) * s.ay); ctx.rotate(s.rt); ctx.scale(sc, sc);
-        ctx.fillStyle = col[s.c]; ctx.globalAlpha = s.a; ctx.beginPath();
-        if (!s.l) { const pw = r * 1.5, ph = r * .75; ctx.roundRect ? ctx.roundRect(-pw / 2, -ph / 2, pw, ph, ph / 2) : ctx.rect(-pw / 2, -ph / 2, pw, ph); }
-        else { const amp = r * s.wv * (.85 + .25 * Math.sin(s.ph)); for (let i = 0; i <= 90; i++) { const th = i / 90 * Math.PI * 2, rd = r + amp * Math.cos(s.l * th); ctx[i ? 'lineTo' : 'moveTo'](rd * Math.cos(th), rd * Math.sin(th)); } }
+        ctx.fillStyle = s.col; ctx.globalAlpha = s.a; ctx.beginPath();
+        if (!s.pts) { const pw = r * 1.5, ph = r * .75; ctx.roundRect ? ctx.roundRect(-pw / 2, -ph / 2, pw, ph, ph / 2) : ctx.rect(-pw / 2, -ph / 2, pw, ph); }
+        else { const amp = r * s.wv * (.85 + .25 * Math.sin(s.ph)); for (let i = 0; i < s.pts.length; i++) { const [cx, sy, cl] = s.pts[i], rd = r + amp * cl; ctx[i ? 'lineTo' : 'moveTo'](rd * cx, rd * sy); } }
         ctx.fill(); ctx.restore();
       }
-      raf = !red && !document.hidden ? requestAnimationFrame(draw) : 0;
+      if (step) raf = !red && !document.hidden ? requestAnimationFrame(draw) : 0;
     };
-    const sync = () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else if (red) draw(); else if (!raf) raf = requestAnimationFrame(draw); };
-    const resize = () => { w = c.width = innerWidth; h = c.height = innerHeight; const st = getComputedStyle(document.documentElement); sh.forEach(s => col[s.c] = st.getPropertyValue(s.c).trim() || '#2E5330'); if (red) draw(); };
-    addEventListener('resize', resize); resize();
-    if (!red) raf = requestAnimationFrame(draw);
-    mq.addEventListener?.('change', e => { red = e.matches; if (red) { cancelAnimationFrame(raf); raf = 0; } sync(); });
+    const sync = () => {
+      if (document.hidden || red) { cancelAnimationFrame(raf); raf = 0; last = 0; if (!document.hidden && red) draw(0, false); }
+      else if (!raf) raf = requestAnimationFrame(draw);
+    };
+    const resize = () => { w = c.width = innerWidth; h = c.height = innerHeight; draw(0, false); };
+    addEventListener('resize', resize); resize(); sync();
+    mq.addEventListener?.('change', e => { red = e.matches; sync(); });
     document.addEventListener('visibilitychange', sync);
   }
   const dock = () => $('topbar')?.classList.toggle('docked', scrollY > 8);
@@ -41,7 +50,7 @@
 
   // Reveal & i18n
   let lang = 'ru';
-  try { const s = localStorage.getItem('bio-lang'); if (T[s]) lang = s; } catch {}
+  try { const s = localStorage.getItem('bio-lang'); if (hasLang(s)) lang = s; } catch {}
   const io = 'IntersectionObserver' in window && new IntersectionObserver(es => es.forEach(e => e.isIntersecting && (e.target.classList.add('in'), io.unobserve(e.target))), { threshold: .18 });
   qa('.reveal').forEach(el => !io || !el.offsetParent ? el.classList.add('in') : io.observe(el));
 
@@ -50,8 +59,8 @@
     const open = v => { menu.hidden = !v; btn.setAttribute('aria-expanded', v); };
     btn.onclick = e => { e.stopPropagation(); open(menu.hidden); };
     btn.onkeydown = e => (e.key === 'ArrowDown' || e.key === 'ArrowUp') && (e.preventDefault(), open(true), (menu.querySelector('[aria-selected="true"]') || menu.querySelector('.menu-item'))?.focus());
-    document.addEventListener('pointerdown', e => !e.target.closest?.('.lang-w') && open(false));
-    q('.lang-w')?.addEventListener('focusout', e => !e.currentTarget.contains(e.relatedTarget) && open(false));
+    document.addEventListener('pointerdown', e => !menu.hidden && !e.target.closest?.('.lang-w') && open(false));
+    q('.lang-w')?.addEventListener('focusout', e => !menu.hidden && !e.currentTarget.contains(e.relatedTarget) && open(false));
     addEventListener('keydown', e => e.key === 'Escape' && !menu.hidden && (open(false), btn.focus()));
     menu.onkeydown = e => {
       const its = [...menu.querySelectorAll('.menu-item')], i = its.indexOf(document.activeElement);
@@ -69,7 +78,7 @@
       dispatchEvent(new CustomEvent('bio-lang', { detail: lang }));
     };
     menu.querySelectorAll('.menu-item').forEach(b => b.onclick = () => {
-      if (!T[b.dataset.lang]) return;
+      if (!hasLang(b.dataset.lang)) return;
       lang = b.dataset.lang; try { localStorage.setItem('bio-lang', lang); } catch {} apply(); open(false); btn.focus();
     });
     apply();
@@ -78,7 +87,7 @@
   // Audio player
   const a = $('audioEl'), pb = $('playBtn'), pi = $('playIco'), bar = $('progressBar'), fill = $('progressFill'), ct = $('curTime'), dt = $('durTime'), mb = $('muteBtn'), mi = $('muteIco'), pc = $('playerCard');
   if (a && pb) {
-    const S = () => T[document.documentElement.lang] || T.ru, hasDur = () => Number.isFinite(a.duration) && a.duration > 0;
+    const S = () => { const l = document.documentElement.lang; return hasLang(l) ? T[l] : T.ru; }, hasDur = () => Number.isFinite(a.duration) && a.duration > 0;
     const fmt = s => !s || !Number.isFinite(s) || s <= 0 ? '0:00' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
     const updPlay = p => { pi.querySelector('use')?.setAttribute('href', p ? '#i-pause' : '#i-play'); pb.setAttribute('aria-label', S()[p ? 'pause' : 'play']); };
     const updMute = () => { mi.querySelector('use')?.setAttribute('href', a.muted ? '#i-volume-off' : '#i-volume-up'); mb.setAttribute('aria-label', S()[a.muted ? 'unmute' : 'mute']); };
