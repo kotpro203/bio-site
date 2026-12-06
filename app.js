@@ -23,7 +23,7 @@
     }));
     const draw = (ts, step = true) => {
       ctx.clearRect(0, 0, w, h);
-      const md = Math.min(w, h), dt = step && !red && last ? Math.min(50, ts - last) / 16.667 : 1;
+      const md = Math.min(w, h), dt = step && !red && last ? Math.min(50, ts - last) / 8.333 : 1;
       if (step && !red) last = ts;
       for (const s of sh) {
         if (step && !red) { s.rt += s.sr * dt; s.ph += s.sp * dt; }
