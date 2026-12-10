@@ -58,7 +58,7 @@
   if (btn && menu) {
     const open = v => { menu.hidden = !v; btn.setAttribute('aria-expanded', v); };
     btn.onclick = e => { e.stopPropagation(); open(menu.hidden); };
-    btn.onkeydown = e => (e.key === 'ArrowDown' || e.key === 'ArrowUp') && (e.preventDefault(), open(true), (menu.querySelector('[aria-selected="true"]') || menu.querySelector('.menu-item'))?.focus());
+    btn.onkeydown = e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open(true); (menu.querySelector('[aria-selected="true"]') || menu.querySelector('.menu-item'))?.focus(); } };
     document.addEventListener('pointerdown', e => !menu.hidden && !e.target.closest?.('.lang-w') && open(false));
     q('.lang-w')?.addEventListener('focusout', e => !menu.hidden && !e.currentTarget.contains(e.relatedTarget) && open(false));
     addEventListener('keydown', e => e.key === 'Escape' && !menu.hidden && (open(false), btn.focus()));
