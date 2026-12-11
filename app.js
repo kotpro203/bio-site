@@ -49,6 +49,7 @@
   dock(); addEventListener('scroll', dock, { passive: true });
 
   // Reveal & i18n
+  document.documentElement.classList.add('js');
   let lang = 'ru';
   try { const s = localStorage.getItem('bio-lang'); if (hasLang(s)) lang = s; } catch {}
   const io = 'IntersectionObserver' in window && new IntersectionObserver(es => es.forEach(e => e.isIntersecting && (e.target.classList.add('in'), io.unobserve(e.target))), { threshold: .18 });
@@ -60,7 +61,7 @@
     btn.onclick = e => { e.stopPropagation(); open(menu.hidden); };
     btn.onkeydown = e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open(true); (menu.querySelector('[aria-selected="true"]') || menu.querySelector('.menu-item'))?.focus(); } };
     document.addEventListener('pointerdown', e => !menu.hidden && !e.target.closest?.('.lang-w') && open(false));
-    q('.lang-w')?.addEventListener('focusout', e => !menu.hidden && !e.currentTarget.contains(e.relatedTarget) && open(false));
+    q('.lang-w')?.addEventListener('focusout', e => !menu.hidden && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && open(false));
     addEventListener('keydown', e => e.key === 'Escape' && !menu.hidden && (open(false), btn.focus()));
     menu.onkeydown = e => {
       const its = [...menu.querySelectorAll('.menu-item')], i = its.indexOf(document.activeElement);
@@ -98,22 +99,24 @@
     pb.onclick = () => a.paused ? a.play().then(() => updPlay(true)).catch(() => {}) : (a.pause(), updPlay(false));
     a.onplay = () => updPlay(true); a.onpause = () => updPlay(false);
     a.onended = () => { updPlay(false); fill.style.width = '0%'; ct.textContent = '0:00'; bar.setAttribute('aria-valuenow', 0); };
-    a.onloadedmetadata = a.ondurationchange = () => dt.textContent = fmt(a.duration);
-    if (a.readyState >= 1) dt.textContent = fmt(a.duration);
+    const updDur = () => dt.textContent = hasDur() ? fmt(a.duration) : '--:--';
+    a.onloadedmetadata = a.ondurationchange = updDur;
+    if (a.readyState >= 1) updDur();
 
-    let drag = false;
+    let pid = null;
     const posOf = e => { const r = bar.getBoundingClientRect(); return r.width > 0 ? Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) : 0; };
-    bar.onpointerdown = e => { if (e.pointerType === 'mouse' && e.button !== 0 || !hasDur()) return; drag = true; try { bar.setPointerCapture(e.pointerId); } catch {} setProg(posOf(e)); };
-    bar.onpointermove = e => drag && setProg(posOf(e));
-    bar.onpointerup = e => { if (!drag) return; drag = false; try { bar.releasePointerCapture(e.pointerId); } catch {} if (hasDur()) { const p = posOf(e); a.currentTime = p * a.duration; setProg(p); } };
-    bar.onpointercancel = e => { if (!drag) return; drag = false; try { bar.releasePointerCapture(e.pointerId); } catch {} if (hasDur()) setProg(a.ended ? 0 : a.currentTime / a.duration); };
+    const endDrag = e => { if (pid !== e.pointerId) return; pid = null; try { bar.releasePointerCapture(e.pointerId); } catch {} if (hasDur()) setProg(a.ended ? 0 : a.currentTime / a.duration); };
+    bar.onpointerdown = e => { if (pid !== null || e.pointerType === 'mouse' && e.button !== 0 || !hasDur()) return; pid = e.pointerId; try { bar.setPointerCapture(pid); } catch {} setProg(posOf(e)); };
+    bar.onpointermove = e => { if (pid === e.pointerId) setProg(posOf(e)); };
+    bar.onpointerup = e => { if (pid !== e.pointerId || e.pointerType === 'mouse' && e.button !== 0) return; pid = null; try { bar.releasePointerCapture(e.pointerId); } catch {} if (hasDur()) { const p = posOf(e); a.currentTime = p * a.duration; setProg(p); } };
+    bar.onpointercancel = bar.onlostpointercapture = endDrag;
     bar.onkeydown = e => {
       if (!hasDur()) return;
       const d = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key];
       if (d) { e.preventDefault(); a.currentTime = Math.max(0, Math.min(a.duration, (a.ended ? 0 : a.currentTime) + d)); setProg(a.currentTime / a.duration); }
       else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); const end = e.key === 'End'; a.currentTime = end ? a.duration : 0; setProg(+end); }
     };
-    a.ontimeupdate = () => !drag && !a.ended && hasDur() && setProg(a.currentTime / a.duration);
+    a.ontimeupdate = () => { if (pid === null && !a.ended && hasDur()) setProg(a.currentTime / a.duration); };
     mb.onclick = () => { a.muted = !a.muted; updMute(); };
     updLbl();
   }
