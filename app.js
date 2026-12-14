@@ -40,7 +40,7 @@
       if (document.hidden || red) { cancelAnimationFrame(raf); raf = 0; last = 0; if (!document.hidden && red) draw(0, false); }
       else if (!raf) raf = requestAnimationFrame(draw);
     };
-    const resize = () => { w = c.width = innerWidth; h = c.height = innerHeight; draw(0, false); };
+    const resize = () => { w = c.width = c.clientWidth || innerWidth; h = c.height = c.clientHeight || innerHeight; draw(0, false); };
     addEventListener('resize', resize); resize(); sync();
     mq.addEventListener?.('change', e => { red = e.matches; sync(); });
     document.addEventListener('visibilitychange', sync);
