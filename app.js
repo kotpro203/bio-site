@@ -96,7 +96,7 @@
     addEventListener('bio-lang', updLbl);
 
     const setProg = p => { if (!hasDur()) return; fill.style.width = `${p * 100}%`; ct.textContent = fmt(p * a.duration); bar.setAttribute('aria-valuenow', Math.round(p * 100)); };
-    pb.onclick = () => a.paused ? a.play().then(() => updPlay(true)).catch(() => {}) : (a.pause(), updPlay(false));
+    pb.onclick = () => { if (a.paused) { if (hasDur() && a.currentTime >= a.duration) a.currentTime = 0; a.play().then(() => updPlay(true)).catch(() => {}); } else { a.pause(); updPlay(false); } };
     a.onplay = () => updPlay(true); a.onpause = () => updPlay(false);
     a.onended = () => { updPlay(false); fill.style.width = '0%'; ct.textContent = '0:00'; bar.setAttribute('aria-valuenow', 0); };
     const updDur = () => dt.textContent = hasDur() ? fmt(a.duration) : '--:--';
