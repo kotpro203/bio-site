@@ -34,3 +34,5 @@ html{scroll-behavior:smooth;overflow-anchor:none}body{background:var(--s);color:
 @media(max-width:599px){.page{min-height:auto;scroll-margin-top:calc(60px + env(safe-area-inset-top,0px))}.card{background:color-mix(in srgb,var(--sl) 78%,transparent)}.bg-shapes{opacity:.75}.topbar{--px:12px;height:calc(60px + env(safe-area-inset-top,0px))}.topbar.docked{--px:12px;background:color-mix(in srgb,var(--s0) 82%,transparent)}.hero{margin-top:20px;padding:36px 20px 28px}.grid{grid-template-columns:minmax(0,1fr)}.card{min-width:0}.tb-brand{font-size:14px}.player-card{padding:12px 14px;gap:12px}.player-controls{gap:8px}.player-seek-w{gap:6px}}
 @media(max-width:380px){.hero-name{font-size:1.45rem}.player-cover-wrap{display:none}.player-seek-w{min-width:0}}
 @media(forced-colors:active){.player-progress::before{background:GrayText}.player-progress-bar,.player-progress-bar::after{background:Highlight}}
+
+.player-status{font-size:13px;color:var(--osv)}.player-status:not(:empty){margin-top:4px}.player-btn:disabled,.player-btn-sec:disabled{opacity:.55;cursor:default;transform:none}.player-progress[aria-disabled=true]{cursor:default;touch-action:auto}

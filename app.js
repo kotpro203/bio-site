@@ -1,9 +1,9 @@
 (() => {
   const $ = id => document.getElementById(id), q = s => document.querySelector(s), qa = s => document.querySelectorAll(s);
   const T = {
-    ru: { skip: 'Перейти к содержимому', sub: 'Просто страница со ссылками на меня', lang: 'Язык', hero: 'Обо мне', links: 'Ссылки', player: 'Музыкальный плеер', seek: 'Перемотка', play: 'Воспроизвести', pause: 'Пауза', mute: 'Выключить звук', unmute: 'Включить звук' },
-    en: { skip: 'Skip to content', sub: 'Just a page with links to me', lang: 'Language', hero: 'About me', links: 'Links', player: 'Music player', seek: 'Seek', play: 'Play', pause: 'Pause', mute: 'Mute', unmute: 'Unmute' },
-    lb: { skip: 'Gitt op den Inhalt', sub: 'Just eng Säit mat Linken op mech', lang: 'Sprooch', hero: 'Iwwer mech', links: 'Linken', player: 'Musekspiller', seek: 'Spull', play: 'Ofspillen', pause: 'Paus', mute: 'Toun ausmaachen', unmute: 'Toun umaachen' }
+    ru: { skip: 'Перейти к содержимому', sub: 'Просто страница со ссылками на меня', lang: 'Язык', hero: 'Обо мне', links: 'Ссылки', player: 'Музыкальный плеер', seek: 'Перемотка', play: 'Воспроизвести', pause: 'Пауза', mute: 'Выключить звук', unmute: 'Включить звук', audioUnavailable: 'Аудио недоступно' },
+    en: { skip: 'Skip to content', sub: 'Just a page with links to me', lang: 'Language', hero: 'About me', links: 'Links', player: 'Music player', seek: 'Seek', play: 'Play', pause: 'Pause', mute: 'Mute', unmute: 'Unmute', audioUnavailable: 'Audio unavailable' },
+    lb: { skip: 'Gitt op den Inhalt', sub: 'Just eng Säit mat Linken op mech', lang: 'Sprooch', hero: 'Iwwer mech', links: 'Linken', player: 'Musekspiller', seek: 'Spull', play: 'Ofspillen', pause: 'Paus', mute: 'Toun ausmaachen', unmute: 'Toun umaachen', audioUnavailable: 'Audio net verfügbar' }
   };
   const hasLang = k => Object.hasOwn(T, k);
 
@@ -86,18 +86,18 @@
   }
 
   // Audio player
-  const a = $('audioEl'), pb = $('playBtn'), pi = $('playIco'), bar = $('progressBar'), fill = $('progressFill'), ct = $('curTime'), dt = $('durTime'), mb = $('muteBtn'), mi = $('muteIco'), pc = $('playerCard');
+  const a = $('audioEl'), pb = $('playBtn'), pi = $('playIco'), bar = $('progressBar'), fill = $('progressFill'), ct = $('curTime'), dt = $('durTime'), mb = $('muteBtn'), mi = $('muteIco'), pc = $('playerCard'), status = $('playerStatus');
   if (a && pb) {
     const S = () => { const l = document.documentElement.lang; return hasLang(l) ? T[l] : T.ru; }, hasDur = () => Number.isFinite(a.duration) && a.duration > 0;
     const fmt = s => !s || !Number.isFinite(s) || s <= 0 ? '0:00' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
     const updPlay = p => { pi.querySelector('use')?.setAttribute('href', p ? '#i-pause' : '#i-play'); pb.setAttribute('aria-label', S()[p ? 'pause' : 'play']); };
     const updMute = () => { mi.querySelector('use')?.setAttribute('href', a.muted ? '#i-volume-off' : '#i-volume-up'); mb.setAttribute('aria-label', S()[a.muted ? 'unmute' : 'mute']); };
-    const updLbl = () => { pc?.setAttribute('aria-label', S().player); bar?.setAttribute('aria-label', S().seek); updPlay(!a.paused && !a.ended); updMute(); };
+    const updLbl = () => { pc?.setAttribute('aria-label', S().player); bar?.setAttribute('aria-label', S().seek); updPlay(!a.paused && !a.ended); updMute(); if (status) status.textContent = a.error ? S().audioUnavailable : ''; };
     addEventListener('bio-lang', updLbl);
 
     const setProg = p => { if (!hasDur()) return; fill.style.width = `${p * 100}%`; ct.textContent = fmt(p * a.duration); bar.setAttribute('aria-valuenow', Math.round(p * 100)); };
     let pid = null;
-    const syncProgress = () => { if (pid === null && hasDur()) setProg(Math.max(0, Math.min(1, a.currentTime / a.duration))); };
+    const syncProgress = () => { if (pid === null && !a.error && hasDur()) setProg(Math.max(0, Math.min(1, a.currentTime / a.duration))); };
     pb.onclick = () => {
       if (!a.paused) { a.pause(); return; }
       if (a.ended || (hasDur() && a.currentTime >= a.duration)) a.currentTime = 0;
@@ -106,24 +106,44 @@
     const syncPlayback = () => updPlay(!a.paused && !a.ended);
     a.onplay = a.onpause = syncPlayback;
     a.onended = () => { syncPlayback(); syncProgress(); };
-    const updDur = () => { dt.textContent = hasDur() ? fmt(a.duration) : '--:--'; syncProgress(); };
-    a.onloadedmetadata = a.ondurationchange = updDur;
-    if (a.readyState >= 1) updDur();
+    const syncAvailability = () => {
+      const unavailable = !!a.error, seekable = hasDur() && !unavailable;
+      pb.disabled = mb.disabled = unavailable;
+      bar.setAttribute('aria-disabled', String(!seekable));
+      bar.tabIndex = seekable ? 0 : -1;
+      dt.textContent = seekable ? fmt(a.duration) : '--:--';
+      if (seekable) syncProgress();
+      else {
+        const captured = pid;
+        pid = null;
+        if (captured !== null) { try { bar.releasePointerCapture(captured); } catch {} }
+        fill.style.width = '0%'; ct.textContent = '0:00'; bar.setAttribute('aria-valuenow', 0);
+      }
+      updLbl();
+    };
+    a.onloadedmetadata = a.ondurationchange = a.onerror = a.onemptied = syncAvailability;
     const posOf = e => { const r = bar.getBoundingClientRect(); return r.width > 0 ? Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) : 0; };
     const endDrag = e => { if (pid !== e.pointerId) return; pid = null; try { bar.releasePointerCapture(e.pointerId); } catch {} syncProgress(); };
-    bar.onpointerdown = e => { if (pid !== null || e.pointerType === 'mouse' && e.button !== 0 || !hasDur()) return; pid = e.pointerId; try { bar.setPointerCapture(pid); } catch {} setProg(posOf(e)); };
+    bar.onpointerdown = e => { if (pid !== null || e.pointerType === 'mouse' && e.button !== 0 || a.error || !hasDur()) return; pid = e.pointerId; try { bar.setPointerCapture(pid); } catch {} setProg(posOf(e)); };
     bar.onpointermove = e => { if (pid === e.pointerId) setProg(posOf(e)); };
     bar.onpointerup = e => { if (pid !== e.pointerId || e.pointerType === 'mouse' && e.button !== 0) return; pid = null; try { bar.releasePointerCapture(e.pointerId); } catch {} if (hasDur()) { const p = posOf(e); a.currentTime = p * a.duration; setProg(p); } };
     bar.onpointercancel = bar.onlostpointercapture = endDrag;
     bar.onkeydown = e => {
-      if (!hasDur()) return;
+      if (a.error || !hasDur()) return;
       const d = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key];
       if (d) { e.preventDefault(); a.currentTime = Math.max(0, Math.min(a.duration, a.currentTime + d)); setProg(a.currentTime / a.duration); }
       else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); const end = e.key === 'End'; a.currentTime = end ? a.duration : 0; setProg(+end); }
     };
     a.ontimeupdate = a.onseeked = syncProgress;
     mb.onclick = () => { a.muted = !a.muted; updMute(); };
-    updLbl();
+    syncAvailability();
+  }
+
+  const cover = q('.player-cover');
+  if (cover) {
+    const hideBrokenCover = () => { cover.hidden = true; };
+    cover.addEventListener('error', hideBrokenCover, { once: true });
+    if (cover.complete && !cover.naturalWidth) hideBrokenCover();
   }
 
   const unpreload = () => requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('preload')));
