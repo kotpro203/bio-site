@@ -19,6 +19,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Test release and media preservation
+        run: bash .github/test-publish.sh
+
       - name: Deploy via SSH
         env:
           SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
@@ -37,6 +40,7 @@ jobs:
           printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
 
+          publish=$(python3 -c 'import shlex,sys; print(shlex.quote(sys.stdin.read()))' < .github/publish.sh)
           tar -czf - \
             --exclude='.git' --exclude='.github' --exclude='.gitignore' \
             --exclude='AGENTS.md' --exclude='.env' --exclude='.env.*' \
@@ -50,10 +54,4 @@ jobs:
             -o ConnectTimeout=15 \
             -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile=~/.ssh/known_hosts \
-            deploy@151.245.112.241 "
-              set -euo pipefail
-              tar --no-same-owner --no-same-permissions -xzf - -C /var/www/84.lu
-              cp -a /var/www/84.lu/. /var/www/bio.openrepo.me/
-              sed -i 's|https://84.lu/|https://bio.openrepo.me/|g' /var/www/bio.openrepo.me/index.html /var/www/bio.openrepo.me/sitemap.xml /var/www/bio.openrepo.me/robots.txt
-              find /var/www/84.lu /var/www/bio.openrepo.me -type d -exec chmod 755 {} + -o -type f -exec chmod 644 {} +
-            "
+            deploy@151.245.112.241 "bash -c $publish"
