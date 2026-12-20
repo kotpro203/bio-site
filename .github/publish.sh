@@ -14,18 +14,31 @@ publish() {
     local site=$1
     local webroot=${WEBROOT:-/var/www}
     test -d "$webroot/$site"
+    chmod 755 "$webroot/$site"
     # Only retire files previously published by this workflow.
     local manifest="$HOME/bio-backups/$site.files"
-    local rules="$backup/$site.rules"
+    local dest="$webroot/$site" path
+    find "$stage" -type f -printf '%P\n' > "$manifest.tmp"
+    while IFS= read -r path; do
+        [[ "$path" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_./-]*$ && "/$path" != */.* && "$path" != *.mp3 && "$path" != cover.webp ]] || return 1
+        if [[ -f "$dest/$path" ]]; then
+            if cmp -s "$dest/$path" "$stage/$path"; then
+                chmod 644 "$dest/$path"
+                continue
+            fi
+            install -D -m 600 "$dest/$path" "$backup/$site/$path"
+        fi
+        install -D -m 644 "$stage/$path" "$dest/$path"
+    done < "$manifest.tmp"
     if [[ -f "$manifest" ]]; then
-        sed 's|^|R /|' "$manifest" > "$rules"
+        while IFS= read -r path; do
+            [[ "$path" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_./-]*$ && "/$path" != */.* && "$path" != *.mp3 && "$path" != cover.webp ]] || continue
+            if [[ ! -e "$stage/$path" && -f "$dest/$path" ]]; then
+                install -D -m 600 "$dest/$path" "$backup/$site/$path"
+                rm -- "$dest/$path"
+            fi
+        done < "$manifest"
     fi
-    echo 'P *' >> "$rules"
-    rsync -rltpc --filter="merge $rules" --delay-updates --delete-delay --chmod=D755,F644 \
-        --backup --backup-dir="$backup/$site" \
-        --exclude='.*' --exclude='*.mp3' --exclude='/cover.webp' \
-        "$stage/" "$webroot/$site/"
-    find "$stage" -type f -printf '%P\n' | grep -E '^[a-zA-Z0-9_./-]+$' > "$manifest.tmp"
     mv "$manifest.tmp" "$manifest"
 }
 publish 84.lu
